@@ -1,0 +1,16 @@
+{
+  "groups": {
+    "windows": [
+      {
+        "name": "win-workstation",
+        "address": "100.64.0.10",
+        "user": "TARGET_USER",
+        "port": 22
+      }
+    ],
+    "linux": [
+      "root@100.64.0.20",
+      "ubuntu@100.64.0.21"
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ts-parsec-dsh"
+version = "1.0.0"
+description = "Tailscale+ Parsec remote control for Antigravity & DeepSeekHarness & Codex & Claude (Win7/Win10/Win11/macOS/Linux)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+authors = [
+    {name = "yang"}
+]
+keywords = [
+    "tailscale",
+    "parsec",
+    "antigravity",
+    "deepseek-harness",
+    "dsh",
+    "codex",
+    "claude",
+    "mcp",
+    "remote-control",
+    "vdd",
+    "wake-on-lan",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows :: Windows 7",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+# Optional modular addon extras (zero mandatory third-party pip packages; opt-in at runtime via --addons / TS_DSH_ADDONS)
+[project.optional-dependencies]
+vdd = []
+wol = []
+clipboard = []
+http-mcp = []
+all = []
+
+[project.scripts]
+ts-dsh = "ts_dsh.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ts_dsh*", "ts_dsh_addons*"]

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ts-dsh": {
+      "command": "python3",
+      "args": ["-m", "ts_dsh.cli", "mcp"]
+    }
+  }
+}

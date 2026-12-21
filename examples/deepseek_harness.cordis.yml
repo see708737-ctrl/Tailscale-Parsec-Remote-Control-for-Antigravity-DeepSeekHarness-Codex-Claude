@@ -1,0 +1,24 @@
+# DeepSeekHarness (DSH) Cordis Plugin Configuration Example
+# Docs: https://github.com/deepseek-ai/deepseek-harness
+#
+# Mode 1: Local Stdio MCP (Tools exposed as `mcp__ts_dsh__mesh_nodes`, `mcp__ts_dsh__dsh_exec`, etc.)
+- id: mcp-ts-dsh
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: ts_dsh
+    transport: stdio
+    command: ts-dsh
+    args: ['mcp']
+    # To enable optional addons (VDD, WoL, Clipboard), use:
+    # args: ['mcp', '--addons', 'vdd,wol,clipboard']
+
+# Mode 2: Remote Streamable-HTTP MCP over Tailscale Mesh
+# First run on controller: ts-dsh addon http-mcp --bind-tailscale --port 8765
+# - id: mcp-ts-dsh-remote
+#   name: '@deepseek-ai/dsh-mcp-client'
+#   config:
+#     serverName: ts_dsh
+#     transport: streamable-http
+#     url: 'http://100.64.0.10:8765/mcp'
+#     headers:
+#       Authorization: 'Bearer REPLACE_WITH_TS_DSH_MCP_TOKEN'

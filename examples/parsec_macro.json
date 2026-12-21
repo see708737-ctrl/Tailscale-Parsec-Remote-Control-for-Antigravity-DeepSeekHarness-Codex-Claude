@@ -1,0 +1,12 @@
+{
+  "name": "parsec-demo-macro",
+  "steps": [
+    { "action": "focus", "wait": 0.3 },
+    { "action": "screenshot", "path": "/tmp/parsec_before.png", "window_only": true },
+    { "action": "click", "x": 0.5, "y": 0.5, "normalized": true },
+    { "action": "sleep", "seconds": 0.2 },
+    { "action": "type", "text": "whoami", "enter": true },
+    { "action": "sleep", "seconds": 0.5 },
+    { "action": "screenshot", "path": "/tmp/parsec_after.png", "window_only": true }
+  ]
+}
