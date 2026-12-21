@@ -46,7 +46,7 @@ flowchart LR
 ## Key Capabilities
 
 1. **Four First-Class Agent Integrations (`ts-dsh agent ...`)**:
-   - **Google Antigravity**: One-command registration into `~/.gemini/antigravity/mcp_config.json` + automatic `~/.gemini/config/skills/ts-parsec-dsh/SKILL.md` deployment.
+   - **Google Antigravity**: One-command installation as a hot-reloading native Antigravity Plugin Bundle (`~/.gemini/config/plugins/ts-parsec-dsh/` with `plugin.json`, `mcp_config.json`, and `SKILL.md`) or global `~/.gemini/config/mcp_config.json` (Stdio & Streamable HTTP `/mcp`).
    - **DeepSeekHarness (DSH)**: Ready-to-use `@deepseek-ai/dsh-mcp-client` Cordis YAML (`stdio` & `streamable-http`) + directory-scoped `.agents/mcp.json`.
    - **OpenAI Codex**: Native `codex mcp add` installer, `~/.codex/config.toml` generator, `AGENTS.md`, and OpenAI/DeepSeek function-calling tool schemas.
    - **Anthropic Claude**: Native `claude mcp add` installer, project `.mcp.json`, `CLAUDE.md`, `claude_desktop_config.json`, and Anthropic Messages API tool schemas.
@@ -91,10 +91,10 @@ python3 -m pip install -e ".[all]"
 
 ### 1. Google Antigravity
 ```bash
-# Auto-register into ~/.gemini/antigravity/mcp_config.json and install SKILL.md:
+# Install as a native hot-reloading Antigravity Plugin Bundle (~/.gemini/config/plugins/ts-parsec-dsh/):
 ts-dsh agent antigravity --install
 
-# Or enable optional addons (VDD, WoL, Clipboard) in MCP:
+# Or install with optional addons (VDD, WoL, Clipboard) enabled in MCP:
 ts-dsh agent antigravity --addons vdd,wol,clipboard --install
 ```
 

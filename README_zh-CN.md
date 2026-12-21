@@ -11,7 +11,7 @@
 ## 一、核心特性一览
 
 1. **四大 AI 智能体平台一键接入（`ts-dsh agent ...`）**
-   - **Google Antigravity**：一键合并写入 `~/.gemini/antigravity/mcp_config.json` 并自动部署 `~/.gemini/config/skills/ts-parsec-dsh/SKILL.md`。
+   - **Google Antigravity**：一键安装为支持免重启热加载的原生 Antigravity 插件包（`~/.gemini/config/plugins/ts-parsec-dsh/`，内含 `plugin.json`、`mcp_config.json` 与 `SKILL.md`），同时也支持全局 `~/.gemini/config/mcp_config.json`（本地 Stdio 与跨机 Streamable HTTP `/mcp`）。
    - **DeepSeekHarness (DSH)**：内置 `@deepseek-ai/dsh-mcp-client` 官方插件 YAML（支持本地 `stdio` 与跨网 `streamable-http` 双模式）及目录级 `.agents/mcp.json`。
    - **OpenAI Codex**：原生适配 `codex mcp add`、`~/.codex/config.toml`、`AGENTS.md` 以及 OpenAI/DeepSeek API Function-Calling Schema。
    - **Anthropic Claude**：原生适配 Claude Code（`claude mcp add` / `.mcp.json` / `CLAUDE.md`）、Claude Desktop（`claude_desktop_config.json`）及 Anthropic Messages SDK。
@@ -53,7 +53,7 @@ python3 -m pip install -e ".[all]"
 
 ### 1. Google Antigravity
 ```bash
-# 一键注册 MCP 到 ~/.gemini/antigravity/mcp_config.json 并安装 Skill：
+# 一键安装为原生 Antigravity 插件包 (~/.gemini/config/plugins/ts-parsec-dsh/，免重启热加载)：
 ts-dsh agent antigravity --install
 
 # 若需同时在 MCP 中挂载可选附属包（如 vdd, wol, clipboard）：

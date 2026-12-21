@@ -1,5 +1,5 @@
 """Unified Agent Harness & MCP integration bridge for:
-  1. Google Antigravity (`~/.gemini/antigravity/mcp_config.json` + Skills)
+  1. Google Antigravity (`~/.gemini/config/plugins/ts-parsec-dsh/` Plugin Bundle & `~/.gemini/config/mcp_config.json`)
   2. DeepSeekHarness / DSH (`@deepseek-ai/dsh-mcp-client` Cordis YAML + `.agents/mcp.json`)
   3. OpenAI Codex (`codex mcp add` / `~/.codex/config.toml` + OpenAI SDK tools)
   4. Anthropic Claude (`claude mcp add` / `.mcp.json` / `claude_desktop_config.json` + Anthropic SDK tools)
@@ -45,12 +45,11 @@ def resolve_mcp_command(
 
 
 def build_antigravity_snippet(repo_root: Optional[Path] = None, *, addons_spec: str = "") -> str:
-    """Generate Google Antigravity `mcp_config.json` entry and skill installation instructions."""
+    """Generate Google Antigravity Plugin Bundle & `~/.gemini/config/mcp_config.json` instructions."""
     cmd, args, env = resolve_mcp_command(repo_root, addons_spec=addons_spec)
-    root = (repo_root or Path(__file__).resolve().parent.parent).resolve()
     cfg = {
         "mcpServers": {
-            "ts-dsh": {
+            "ts-parsec-dsh": {
                 "command": cmd,
                 "args": args,
                 **({"env": env} if env else {}),
@@ -58,12 +57,16 @@ def build_antigravity_snippet(repo_root: Optional[Path] = None, *, addons_spec: 
         }
     }
     lines = [
-        "# Google Antigravity Integration",
-        "# 1. Merge into ~/.gemini/antigravity/mcp_config.json (or run `ts-dsh agent antigravity --install`):",
+        "# Google Antigravity Integration (Live Hot-Reload Supported)",
+        "# Option A (Recommended): Install as a self-contained Antigravity Plugin Bundle",
+        "#   ts-dsh agent antigravity --install",
+        "#   (Creates ~/.gemini/config/plugins/ts-parsec-dsh/ with plugin.json, mcp_config.json, and SKILL.md)",
+        "",
+        "# Option B: Merge into global ~/.gemini/config/mcp_config.json (Stdio Mode):",
         json.dumps(cfg, indent=2),
         "",
-        "# 2. Optional Skill installation for Antigravity:",
-        f"# cp -R {root / 'skills' / 'ts-parsec-dsh'} ~/.gemini/config/skills/",
+        "# Option C: Remote Streamable HTTP in ~/.gemini/config/mcp_config.json:",
+        '#   {"mcpServers": {"ts-parsec-dsh-remote": {"url": "http://100.64.0.10:8765/mcp"}}}',
     ]
     return "\n".join(lines)
 
@@ -181,24 +184,47 @@ def register_with_agent_cli(
     t = target.lower()
 
     if t == "antigravity":
-        mcp_cfg_path = Path.home() / ".gemini" / "antigravity" / "mcp_config.json"
-        mcp_cfg_path.parent.mkdir(parents=True, exist_ok=True)
-        existing: Dict[str, Any] = {}
-        if mcp_cfg_path.is_file():
-            existing = json.loads(mcp_cfg_path.read_text(encoding="utf-8") or "{}")
-        servers = existing.setdefault("mcpServers", {})
+        plugin_dir = Path.home() / ".gemini" / "config" / "plugins" / "ts-parsec-dsh"
+        plugin_dir.mkdir(parents=True, exist_ok=True)
+
+        manifest = {
+            "name": "ts-parsec-dsh",
+            "displayName": "Tailscale + Parsec Remote Control",
+            "version": "1.0.1",
+            "description": (
+                "Orchestrate remote Win7, Win10, Win11, macOS, and Linux machines over Tailscale "
+                "(and ZeroTier/NetBird/EasyTier/WireGuard) via parallel SSH and Parsec/RDP/Moonlight/RustDesk GUI control."
+            ),
+            "suggestedPrompts": [
+                "List all online Tailscale peers and probe open SSH/RDP/VNC ports",
+                "Capture a screenshot of my active Parsec window and inspect the remote desktop",
+                "Check local OS readiness and recommend the optimal remote stack for a Win11 host",
+            ],
+        }
+        (plugin_dir / "plugin.json").write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
         entry: Dict[str, Any] = {"command": cmd, "args": args}
         if env:
             entry["env"] = env
-        servers["ts-dsh"] = entry
-        mcp_cfg_path.write_text(json.dumps(existing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        mcp_cfg = {"mcpServers": {"ts-parsec-dsh": entry}}
+        (plugin_dir / "mcp_config.json").write_text(
+            json.dumps(mcp_cfg, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
 
         skill_src = root / "skills" / "ts-parsec-dsh" / "SKILL.md"
-        skill_dst = Path.home() / ".gemini" / "config" / "skills" / "ts-parsec-dsh" / "SKILL.md"
+        skill_dst = plugin_dir / "skills" / "ts-parsec-dsh" / "SKILL.md"
         if skill_src.is_file():
             skill_dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(skill_src, skill_dst)
-        return f"Registered ts-dsh in Antigravity ({mcp_cfg_path}) and installed skill ({skill_dst})."
+
+        return (
+            f"Installed native Antigravity plugin bundle to {plugin_dir} "
+            "(live hot-reloaded: manage via Customizations -> ts-parsec-dsh)."
+        )
 
     if t in ("deepseek-harness", "dsh"):
         agents_mcp = Path.cwd() / ".agents" / "mcp.json"

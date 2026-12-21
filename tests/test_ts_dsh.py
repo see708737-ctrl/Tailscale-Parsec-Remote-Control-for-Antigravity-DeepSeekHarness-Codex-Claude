@@ -313,7 +313,7 @@ class TestClaudeCodexMcpAndSdkBridge(unittest.TestCase):
     def test_codex_and_claude_snippets_and_sdk_schemas(self) -> None:
         agy_cfg = build_antigravity_snippet()
         self.assertIn("mcp_config.json", agy_cfg)
-        self.assertIn('"ts-dsh"', agy_cfg)
+        self.assertIn('"ts-parsec-dsh"', agy_cfg)
 
         dsh_cfg = build_deepseek_harness_snippet()
         self.assertIn("@deepseek-ai/dsh-mcp-client", dsh_cfg)

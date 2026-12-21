@@ -1,0 +1,13 @@
+{
+  "name": "ts-parsec-dsh",
+  "displayName": "Tailscale + Parsec Remote Control",
+  "version": "1.0.1",
+  "description": "Orchestrate remote Win7, Win10, Win11, macOS, and Linux machines over Tailscale (and ZeroTier/NetBird/EasyTier/WireGuard) via parallel SSH and Parsec/RDP/Moonlight/RustDesk GUI control.",
+  "author": "see708737-ctrl",
+  "repository": "https://github.com/see708737-ctrl/Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude",
+  "suggestedPrompts": [
+    "List all online Tailscale peers and probe open SSH/RDP/VNC ports",
+    "Capture a screenshot of my active Parsec window and inspect the remote desktop",
+    "Check local OS readiness and recommend the optimal remote stack for a Win11 host"
+  ]
+}
