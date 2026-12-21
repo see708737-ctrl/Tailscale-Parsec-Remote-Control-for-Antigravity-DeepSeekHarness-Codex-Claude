@@ -53,6 +53,7 @@ http-mcp = []
 all = []
 
 [project.scripts]
+ts-remote = "ts_dsh.cli:main"
 ts-dsh = "ts_dsh.cli:main"
 
 [tool.setuptools.packages.find]

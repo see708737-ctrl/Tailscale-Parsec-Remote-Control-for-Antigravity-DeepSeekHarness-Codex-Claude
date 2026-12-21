@@ -45,7 +45,7 @@ flowchart LR
 
 ## Key Capabilities
 
-1. **Four First-Class Agent Integrations (`ts-dsh agent ...`)**:
+1. **Four First-Class Agent Integrations (`ts-remote agent ...`)**:
    - **Google Antigravity**: One-command installation as a hot-reloading native Antigravity Plugin Bundle (`~/.gemini/config/plugins/ts-parsec-dsh/` with `plugin.json`, `mcp_config.json`, and `SKILL.md`) or global `~/.gemini/config/mcp_config.json` (Stdio & Streamable HTTP `/mcp`).
    - **DeepSeekHarness (DSH)**: Ready-to-use `@deepseek-ai/dsh-mcp-client` Cordis YAML (`stdio` & `streamable-http`) + directory-scoped `.agents/mcp.json`.
    - **OpenAI Codex**: Native `codex mcp add` installer, `~/.codex/config.toml` generator, `AGENTS.md`, and OpenAI/DeepSeek function-calling tool schemas.
@@ -72,7 +72,7 @@ Zero third-party Python packages are required (100% Python `>=3.8` standard libr
 git clone https://github.com/see708737-ctrl/Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude.git
 cd Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude
 
-# Install core CLI & MCP server
+# Install core CLI & MCP server (installs `ts-remote` command, plus `ts-dsh` alias)
 python3 -m pip install -e .
 
 # Or install with specific / all optional addon extras
@@ -92,48 +92,48 @@ python3 -m pip install -e ".[all]"
 ### 1. Google Antigravity
 ```bash
 # Install as a native hot-reloading Antigravity Plugin Bundle (~/.gemini/config/plugins/ts-parsec-dsh/):
-ts-dsh agent antigravity --install
+ts-remote agent antigravity --install
 
 # Or install with optional addons (VDD, WoL, Clipboard) enabled in MCP:
-ts-dsh agent antigravity --addons vdd,wol,clipboard --install
+ts-remote agent antigravity --addons vdd,wol,clipboard --install
 ```
 
 ### 2. DeepSeekHarness (DSH)
 This repository ships with `.agents/mcp.json` and [`examples/deepseek_harness.cordis.yml`](examples/deepseek_harness.cordis.yml) out of the box.
 ```bash
 # Print @deepseek-ai/dsh-mcp-client Cordis YAML (stdio & streamable-http) + .agents/mcp.json:
-ts-dsh agent deepseek-harness
+ts-remote agent deepseek-harness
 
 # Or write directory-scoped .agents/mcp.json into current workspace:
-ts-dsh agent dsh --addons vdd,wol,clipboard --install
+ts-remote agent deepseek-harness --addons vdd,wol,clipboard --install
 ```
 In DeepSeekHarness Cordis configuration (`cordis.yml` / `cordis.patch.yml`):
 ```yaml
-- id: mcp-ts-dsh
+- id: mcp-ts-remote
   name: '@deepseek-ai/dsh-mcp-client'
   config:
     serverName: ts_dsh
     transport: stdio
-    command: ts-dsh
+    command: ts-remote
     args: ['mcp']
 ```
 
 ### 3. OpenAI Codex CLI
 ```bash
 # One-command registration via `codex mcp add`:
-ts-dsh agent codex --install
+ts-remote agent codex --install
 
 # Or with optional addons:
-ts-dsh agent codex --addons all --install
+ts-remote agent codex --addons all --install
 ```
 
 ### 4. Claude Code & Claude Desktop
 ```bash
 # Claude Code (also auto-detected in this repo via .mcp.json):
-ts-dsh agent claude-code --install
+ts-remote agent claude-code --install
 
 # Print Claude Desktop config (claude_desktop_config.json):
-ts-dsh agent claude-desktop
+ts-remote agent claude-desktop
 ```
 
 ### 5. Python SDK Function-Calling Schemas (DeepSeek API / OpenAI SDK / Anthropic SDK)

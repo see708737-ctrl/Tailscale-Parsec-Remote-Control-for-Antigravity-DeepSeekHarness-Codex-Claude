@@ -35,9 +35,9 @@ def resolve_mcp_command(
     *,
     addons_spec: str = "",
 ) -> Tuple[str, List[str], Dict[str, str]]:
-    """Determine the cleanest executable command to launch the ts-dsh MCP server."""
+    """Determine the cleanest executable command to launch the MCP server."""
     extra_args = ["--addons", addons_spec] if addons_spec else []
-    installed_cli = shutil.which("ts-dsh")
+    installed_cli = shutil.which("ts-remote") or shutil.which("ts-dsh")
     if installed_cli:
         return installed_cli, ["mcp", *extra_args], {}
     root = (repo_root or Path(__file__).resolve().parent.parent).resolve()
@@ -59,7 +59,7 @@ def build_antigravity_snippet(repo_root: Optional[Path] = None, *, addons_spec: 
     lines = [
         "# Google Antigravity Integration (Live Hot-Reload Supported)",
         "# Option A (Recommended): Install as a self-contained Antigravity Plugin Bundle",
-        "#   ts-dsh agent antigravity --install",
+        "#   ts-remote agent antigravity --install",
         "#   (Creates ~/.gemini/config/plugins/ts-parsec-dsh/ with plugin.json, mcp_config.json, and SKILL.md)",
         "",
         "# Option B: Merge into global ~/.gemini/config/mcp_config.json (Stdio Mode):",

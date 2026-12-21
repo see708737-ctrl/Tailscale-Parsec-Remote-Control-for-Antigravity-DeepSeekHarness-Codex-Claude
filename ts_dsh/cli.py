@@ -605,10 +605,10 @@ def _attach_gui_subcommands(parent: argparse.ArgumentParser, *, include_backends
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="ts-dsh",
+        prog="ts-remote",
         description=(
-            "Cross-platform (Win7/10/11/macOS/Linux) Tailscale + Parsec primary DSH, "
-            "multi-mesh & remote GUI controller with Claude/Codex MCP and optional modular addons."
+            "Cross-platform (Win7/10/11/macOS/Linux) Tailscale + Parsec primary remote controller & parallel SSH "
+            "for Antigravity, DeepSeekHarness, OpenAI Codex, and Anthropic Claude (alias: ts-dsh)."
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")

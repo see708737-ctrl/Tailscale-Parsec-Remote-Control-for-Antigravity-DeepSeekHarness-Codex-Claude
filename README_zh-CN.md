@@ -10,7 +10,7 @@
 
 ## 一、核心特性一览
 
-1. **四大 AI 智能体平台一键接入（`ts-dsh agent ...`）**
+1. **四大 AI 智能体平台一键接入（`ts-remote agent ...`）**
    - **Google Antigravity**：一键安装为支持免重启热加载的原生 Antigravity 插件包（`~/.gemini/config/plugins/ts-parsec-dsh/`，内含 `plugin.json`、`mcp_config.json` 与 `SKILL.md`），同时也支持全局 `~/.gemini/config/mcp_config.json`（本地 Stdio 与跨机 Streamable HTTP `/mcp`）。
    - **DeepSeekHarness (DSH)**：内置 `@deepseek-ai/dsh-mcp-client` 官方插件 YAML（支持本地 `stdio` 与跨网 `streamable-http` 双模式）及目录级 `.agents/mcp.json`。
    - **OpenAI Codex**：原生适配 `codex mcp add`、`~/.codex/config.toml`、`AGENTS.md` 以及 OpenAI/DeepSeek API Function-Calling Schema。
@@ -34,7 +34,7 @@
 git clone https://github.com/see708737-ctrl/Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude.git
 cd Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude
 
-# 仅安装核心包
+# 仅安装核心包（安装主命令 `ts-remote`，同时保留兼容别名 `ts-dsh`）
 python3 -m pip install -e .
 
 # 按需声明启用特定或全部附属包
@@ -54,36 +54,36 @@ python3 -m pip install -e ".[all]"
 ### 1. Google Antigravity
 ```bash
 # 一键安装为原生 Antigravity 插件包 (~/.gemini/config/plugins/ts-parsec-dsh/，免重启热加载)：
-ts-dsh agent antigravity --install
+ts-remote agent antigravity --install
 
 # 若需同时在 MCP 中挂载可选附属包（如 vdd, wol, clipboard）：
-ts-dsh agent antigravity --addons vdd,wol,clipboard --install
+ts-remote agent antigravity --addons vdd,wol,clipboard --install
 ```
 
 ### 2. DeepSeekHarness (DSH)
 仓库根目录已内置 `.agents/mcp.json` 与 Cordis 插件模板 [`examples/deepseek_harness.cordis.yml`](examples/deepseek_harness.cordis.yml)：
 ```bash
 # 打印官方 @deepseek-ai/dsh-mcp-client YAML 配置（含本地 stdio 与远程 streamable-http 模式）：
-ts-dsh agent deepseek-harness
+ts-remote agent deepseek-harness
 
 # 在当前工作区一键生成 .agents/mcp.json：
-ts-dsh agent dsh --addons vdd,wol,clipboard --install
+ts-remote agent deepseek-harness --addons vdd,wol,clipboard --install
 ```
 
 ### 3. OpenAI Codex CLI
 ```bash
-ts-dsh agent codex --install
+ts-remote agent codex --install
 # 或附带全部可选附属包：
-ts-dsh agent codex --addons all --install
+ts-remote agent codex --addons all --install
 ```
 
 ### 4. Anthropic Claude (Claude Code / Claude Desktop)
 ```bash
 # Claude Code 一键注册（在仓库内也可通过 .mcp.json 自动识别）：
-ts-dsh agent claude-code --install
+ts-remote agent claude-code --install
 
 # 输出 Claude Desktop 配置文件片段：
-ts-dsh agent claude-desktop
+ts-remote agent claude-desktop
 ```
 
 ---
