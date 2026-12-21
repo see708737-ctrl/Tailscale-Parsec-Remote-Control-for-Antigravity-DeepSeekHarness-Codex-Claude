@@ -31,7 +31,7 @@
 ## 二、安装部署
 
 ```bash
-git clone https://github.com/<你的GitHub用户名>/Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude.git
+git clone https://github.com/see708737-ctrl/Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude.git
 cd Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude
 
 # 仅安装核心包

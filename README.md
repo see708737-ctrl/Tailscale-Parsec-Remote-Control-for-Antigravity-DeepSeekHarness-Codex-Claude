@@ -69,7 +69,7 @@ flowchart LR
 Zero third-party Python packages are required (100% Python `>=3.8` standard library).
 
 ```bash
-git clone https://github.com/<YOUR_GITHUB_USERNAME>/Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude.git
+git clone https://github.com/see708737-ctrl/Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude.git
 cd Tailscale-Parsec-Remote-Control-for-Antigravity-DeepSeekHarness-Codex-Claude
 
 # Install core CLI & MCP server
