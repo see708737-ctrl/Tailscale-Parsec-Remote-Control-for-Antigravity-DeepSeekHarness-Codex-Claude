@@ -103,9 +103,10 @@ def list_linux_candidates(
     online_only: bool = False,
     probe_ssh: bool = True,
 ) -> List[Dict[str, Any]]:
-    """Discover all Linux mesh nodes and cross-reference any ~/.ssh/config aliases."""
+    """Discover all Linux mesh nodes AND concrete ~/.ssh/config aliases (even if Tailscale is stopped)."""
     ssh_aliases = parse_ssh_config()
     ip_to_alias = {cfg.hostname: alias for alias, cfg in ssh_aliases.items() if cfg.hostname}
+    seen_ips: set[str] = set()
 
     try:
         nodes = discover_mesh_nodes(
@@ -119,6 +120,8 @@ def list_linux_candidates(
 
     items: List[Dict[str, Any]] = []
     for n in nodes:
+        if n.ipv4:
+            seen_ips.add(n.ipv4)
         ssh_open = probe_tcp_port(n.ipv4, 22, timeout=1.2) if (probe_ssh and n.online and n.ipv4) else False
         alias = ip_to_alias.get(n.ipv4, "")
         items.append(
@@ -129,6 +132,27 @@ def list_linux_candidates(
                 "provider": n.provider,
                 "online": n.online,
                 "link_mode": n.link_mode,
+                "ssh_port_22_open": ssh_open,
+                "ssh_config_alias": alias,
+            }
+        )
+
+    # Also surface ~/.ssh/config Host entries not already listed (works even when Tailscale is stopped!)
+    for alias, cfg in ssh_aliases.items():
+        addr = cfg.hostname or alias
+        if addr in seen_ips:
+            continue
+        ssh_open = probe_tcp_port(addr, cfg.port, timeout=1.0) if probe_ssh else False
+        if online_only and not ssh_open:
+            continue
+        items.append(
+            {
+                "hostname": alias,
+                "dns_name": addr,
+                "ipv4": addr,
+                "provider": "ssh-config",
+                "online": ssh_open,
+                "link_mode": "direct" if ssh_open else "configured",
                 "ssh_port_22_open": ssh_open,
                 "ssh_config_alias": alias,
             }
@@ -180,11 +204,23 @@ def resolve_linux_target(
     if raw.lower() in ("auto", "linux", ""):
         online_linux = [n for n in linux_nodes if n.online and n.ipv4]
         if not online_linux:
+            # Fallback to any reachable ~/.ssh/config alias (e.g. LAN host or when Tailscale daemon is stopped)
+            for alias, cfg in ssh_aliases.items():
+                addr = cfg.hostname or alias
+                if probe_tcp_port(addr, port or cfg.port, timeout=1.0):
+                    return HostTarget(
+                        address=addr,
+                        name=alias,
+                        user=explicit_user or cfg.user,
+                        port=port or cfg.port,
+                        identity_file=identity_file or cfg.identity_file,
+                        os_hint="linux",
+                    )
             offline_names = [f"{n.hostname} ({n.ipv4})" for n in linux_nodes]
             hint = f" Offline Linux nodes seen: {', '.join(offline_names)}." if offline_names else ""
             raise RuntimeError(
-                f"No online Linux nodes found in {provider} mesh.{hint} "
-                "Power on the Linux host (or use `addon_wol_wake`) or pass an explicit IP / ~/.ssh/config alias."
+                f"No online Linux nodes found in {provider} mesh or ~/.ssh/config.{hint} "
+                "Ensure Tailscale is running (`tailscale up`), power on the Linux host, or pass an explicit IP/alias."
             )
         # Prefer the first online Linux node whose port 22 responds immediately
         chosen = online_linux[0]
@@ -271,6 +307,13 @@ def fast_linux_exec(
         multiplex=multiplex,
         allow_public_targets=allow_public_targets,
     )
+    stderr_out = result.stderr
+    if result.returncode == 255 and resolved.address.startswith("100."):
+        try:
+            discover_mesh_nodes(provider=provider, include_self=True)
+        except RuntimeError as ts_err:
+            stderr_out = f"{stderr_out.rstrip()}\n[Hint] {ts_err}".strip()
+
     mux_dir = get_mux_socket_dir()
     return {
         "transport": "ssh-multiplexed" if (multiplex and mux_dir is not None) else "ssh-direct",
@@ -283,7 +326,7 @@ def fast_linux_exec(
         "returncode": result.returncode,
         "duration_sec": result.duration_sec,
         "stdout": result.stdout,
-        "stderr": result.stderr,
+        "stderr": stderr_out,
     }
 
 
