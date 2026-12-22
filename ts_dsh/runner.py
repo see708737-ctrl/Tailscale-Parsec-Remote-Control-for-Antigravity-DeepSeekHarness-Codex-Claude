@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -17,9 +18,30 @@ from ts_dsh.security import (
     enforce_target_policy,
     negotiate_ssh_host_key_policy,
     require_write_permission,
+    secure_file_chmod,
     validate_command_safety,
     write_audit_log,
 )
+
+
+def get_mux_socket_dir() -> Optional[Path]:
+    """Return a short, owner-only (0700) directory for OpenSSH ControlMaster sockets on POSIX.
+
+    Returns None on Windows (where OpenSSH does not support Unix domain ControlMaster sockets).
+    Uses a short /tmp path so macOS never hits the 104-byte UNIX_PATH_MAX limit.
+    """
+    if os.name == "nt" or not hasattr(os, "getuid"):
+        return None
+    mux_dir = Path(tempfile.gettempdir()) / f"tsdsh-mux-{os.getuid()}"
+    try:
+        mux_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        st = mux_dir.lstat()
+        if st.st_uid != os.getuid():
+            return None
+        secure_file_chmod(mux_dir, 0o700)
+        return mux_dir
+    except OSError:
+        return None
 
 
 @dataclass
@@ -176,6 +198,8 @@ def build_ssh_command(
     ssh_binary: Optional[str] = None,
     flavor: Optional[str] = None,
     shell_mode: str = "auto",
+    multiplex: bool = False,
+    control_persist_sec: int = 600,
 ) -> List[str]:
     """Construct an argv list for non-interactive SSH execution (OpenSSH TOFU or Win7 PuTTY plink)."""
     wrapped_cmd = wrap_remote_shell_command(command, shell_mode=shell_mode)
@@ -209,6 +233,19 @@ def build_ssh_command(
         "-p",
         str(target.port),
     ]
+    if multiplex:
+        mux_dir = get_mux_socket_dir()
+        if mux_dir is not None:
+            argv.extend(
+                [
+                    "-o",
+                    "ControlMaster=auto",
+                    "-o",
+                    f"ControlPath={mux_dir}/%C",
+                    "-o",
+                    f"ControlPersist={control_persist_sec}",
+                ]
+            )
     if target.identity_file:
         argv.extend(["-i", target.identity_file])
     if extra_ssh_opts:
@@ -228,12 +265,13 @@ def execute_one(
     strict_host_key: Optional[str] = None,
     extra_ssh_opts: Optional[Sequence[str]] = None,
     shell_mode: str = "auto",
+    multiplex: bool = False,
     allow_public_targets: Optional[bool] = None,
 ) -> CommandResult:
     """Execute a single remote command via SSH with CIDR & command safety validation."""
     validate_command_safety(command)
     enforce_target_policy(target.address, allow_public=allow_public_targets)
-    write_audit_log("dsh_exec", {"host": target.address, "shell_mode": shell_mode, "cmd_preview": command[:160]})
+    write_audit_log("dsh_exec", {"host": target.address, "shell_mode": shell_mode, "mux": multiplex, "cmd_preview": command[:160]})
 
     argv = build_ssh_command(
         target,
@@ -242,6 +280,7 @@ def execute_one(
         strict_host_key=strict_host_key,
         extra_ssh_opts=extra_ssh_opts,
         shell_mode=shell_mode,
+        multiplex=multiplex,
     )
     start = time.monotonic()
     try:

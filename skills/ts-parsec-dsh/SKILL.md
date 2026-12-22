@@ -9,7 +9,10 @@ Use `ts-dsh` (via MCP tools or CLI) whenever a task requires discovering virtual
 
 ## Decision Priority
 
-1. **Tailscale + SSH (`dsh_exec` / `ts-dsh exec`)** when TCP `22` is reachable — deterministic and fastest. Pass `--shell powershell` or `shell_mode="powershell"` for Win7/Win10/Win11 targets.
+0. **Linux Hosts -> ALWAYS Fast Multiplexed SSH (`linux_ssh_fast` / `ts-remote ssh`), NEVER Parsec**:
+   - Parsec does not support Linux Hosting (`remote_gui_connect` actively blocks `app="parsec"` against Linux mesh peers).
+   - Always call `linux_ssh_fast` (`target="auto"`, hostname substring, `~/.ssh/config` alias, or IP) for `~10ms` ControlMaster-pooled SSH execution.
+1. **Windows / macOS CLI -> Tailscale + SSH (`dsh_exec` / `ts-remote exec`)** when TCP `22` is reachable. Pass `--shell powershell` or `shell_mode="powershell"` for Win7/Win10/Win11 targets.
 2. **Tailscale + Parsec (`remote_gui_*` / `ts-dsh parsec ...`)** for ultra-low-latency GUI control of Win10/Win11/macOS workstations. Use `remote_gui_screenshot(window_only=true, return_base64=true)` and `remote_gui_action(normalized=true)`.
 3. **Platform-Aware Fallbacks**:
    - **Win7 Host**: Parsec cannot host on Win7 (requires Win10+ DXGI API); use `ts-dsh gui -a rdp` (`3389`) or `-a rustdesk`, paired with Tailscale `1.44.2`.

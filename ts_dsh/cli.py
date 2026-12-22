@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -26,6 +27,12 @@ from ts_dsh.compat import (
     SUPPORTED_OS_TARGETS,
     recommend_pair,
     run_controller_doctor,
+)
+from ts_dsh.linux_fast import (
+    fast_linux_exec,
+    generate_linux_ssh_config_snippet,
+    list_linux_candidates,
+    resolve_linux_target,
 )
 from ts_dsh.mcp_server import serve_stdio
 from ts_dsh.mesh import (
@@ -52,7 +59,7 @@ from ts_dsh.remote_gui import (
     send_remote_key,
     send_remote_text,
 )
-from ts_dsh.runner import HostTarget, load_host_groups, run_dsh, run_dsh_copy
+from ts_dsh.runner import HostTarget, build_ssh_command, load_host_groups, run_dsh, run_dsh_copy
 from ts_dsh_addons import ADDON_DESCRIPTIONS, AVAILABLE_ADDONS, parse_enabled_addons
 
 
@@ -330,7 +337,7 @@ def _dispatch_gui_action(args: argparse.Namespace, app: str) -> int:
         print(json.dumps(info, indent=2, ensure_ascii=False))
         return 0 if info["running"] else 1
     if action == "connect":
-        msg = connect_remote_session(args.target, app=app)
+        msg = connect_remote_session(args.target, app=app, force=getattr(args, "force", False))
         print(msg)
         return 0
     if action == "focus":
@@ -545,6 +552,82 @@ def _cmd_addon(args: argparse.Namespace) -> int:
     raise SystemExit(f"Unknown addon: {sub_name}")
 
 
+def _cmd_ssh_fast(args: argparse.Namespace) -> int:
+    if args.list:
+        items = list_linux_candidates(provider=args.provider, probe_ssh=True)
+        if args.json:
+            print(json.dumps(items, indent=2, ensure_ascii=False))
+            return 0
+        header = f"{'HOSTNAME':<24} {'IPV4':<16} {'ALIAS':<16} {'STATE':<8} {'LINK':<11} {'SSH(22)'}"
+        print(header)
+        print("-" * len(header))
+        for it in items:
+            st = "online" if it["online"] else "offline"
+            s22 = "open" if it["ssh_port_22_open"] else "-"
+            alias = it["ssh_config_alias"] or "-"
+            print(f"{it['hostname']:<24} {it['ipv4']:<16} {alias:<16} {st:<8} {it['link_mode']:<11} {s22}")
+        return 0
+
+    if args.export_config:
+        print(generate_linux_ssh_config_snippet(provider=args.provider, default_user=args.user or "root"))
+        return 0
+
+    if not args.command:
+        # Interactive fast multiplexed SSH terminal login
+        resolved = resolve_linux_target(
+            args.target,
+            user=args.user,
+            port=args.port,
+            identity_file=args.identity,
+            provider=args.provider,
+        )
+        argv = build_ssh_command(resolved, "", multiplex=not args.no_mux)
+        # Drop the trailing empty command string and BatchMode=yes for interactive login
+        interactive_argv = [a for a in argv[:-1] if a != "BatchMode=yes"]
+        clean_argv: List[str] = []
+        skip_prev_o = False
+        for idx, tok in enumerate(interactive_argv):
+            if tok == "-o" and idx + 1 < len(interactive_argv) and interactive_argv[idx + 1].startswith("ConnectTimeout"):
+                pass
+            clean_argv.append(tok)
+        # Remove orphan "-o" left from stripping BatchMode=yes
+        final_argv: List[str] = []
+        i = 0
+        while i < len(interactive_argv):
+            if interactive_argv[i] == "-o" and (i + 1 >= len(interactive_argv) or interactive_argv[i + 1].startswith("-")):
+                i += 1
+                continue
+            final_argv.append(interactive_argv[i])
+            i += 1
+        os.execvp(final_argv[0], final_argv)
+
+    res = fast_linux_exec(
+        args.command,
+        target=args.target,
+        user=args.user,
+        port=args.port,
+        identity_file=args.identity,
+        provider=args.provider,
+        cwd=args.cwd,
+        timeout=args.timeout,
+        multiplex=not args.no_mux,
+        allow_public_targets=True if args.allow_public_targets else None,
+    )
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        status = "OK" if res["ok"] else f"FAIL({res['returncode']})"
+        print(
+            f"=== [{res['resolved_host']} ({res['resolved_address']}) via {res['transport']}] "
+            f"{status} {res['duration_sec']}s ==="
+        )
+        if res["stdout"]:
+            print(res["stdout"].rstrip())
+        if res["stderr"]:
+            print(res["stderr"].rstrip(), file=sys.stderr)
+    return 0 if res["ok"] else int(res["returncode"] or 1)
+
+
 def _cmd_init_script(args: argparse.Namespace) -> int:
     os_key = "win10" if args.os == "windows" else args.os
     print(BOOTSTRAP_SCRIPTS[os_key])
@@ -562,6 +645,7 @@ def _attach_gui_subcommands(parent: argparse.ArgumentParser, *, include_backends
 
     p_conn = psub.add_parser("connect", help="Connect to a remote peer over Tailscale/mesh IP or peer ID")
     p_conn.add_argument("target", help="Mesh IP, hostname:port, or Parsec peer_id / URI")
+    p_conn.add_argument("--force", action="store_true", help="Bypass Linux-Parsec guard")
 
     psub.add_parser("focus", help="Activate and focus the remote client window")
     psub.add_parser("bounds", help="Print remote client window bounds (x, y, width, height)")
@@ -618,6 +702,31 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc = sub.add_parser("doctor", help="Inspect local controller/host OS readiness (Win7/10/11/macOS/Linux)")
     p_doc.add_argument("--host-os", choices=list(SUPPORTED_OS_TARGETS), help="Recommend stack for target host OS")
     p_doc.set_defaults(func=_cmd_doctor)
+
+    # ssh (Fast multiplexed SSH direct path for Linux hosts — bypasses Parsec)
+    p_ssh = sub.add_parser(
+        "ssh",
+        help="Fast multiplexed SSH to Linux hosts (auto-resolves peer/alias, ~10ms ControlMaster reuse, bypasses Parsec)",
+    )
+    p_ssh.add_argument(
+        "target",
+        nargs="?",
+        default="auto",
+        help="Linux target: 'auto' (default), hostname substring, ~/.ssh/config alias, or user@ip",
+    )
+    p_ssh.add_argument("command", nargs="?", default="", help="Remote command (omit for interactive SSH shell)")
+    p_ssh.add_argument("--list", action="store_true", help="List discovered Linux mesh hosts and SSH port/alias status")
+    p_ssh.add_argument("--export-config", action="store_true", help="Print multiplexed ~/.ssh/config block for Linux peers")
+    p_ssh.add_argument("-P", "--provider", choices=["auto", *SUPPORTED_MESH_PROVIDERS], default=DEFAULT_MESH_PROVIDER)
+    p_ssh.add_argument("-u", "--user", help="SSH username (auto-inherits from ~/.ssh/config if omitted)")
+    p_ssh.add_argument("-p", "--port", type=int, default=None, help="SSH port (default 22 or ~/.ssh/config)")
+    p_ssh.add_argument("-i", "--identity", help="SSH private key path")
+    p_ssh.add_argument("--cwd", help="Remote working directory before executing command")
+    p_ssh.add_argument("--no-mux", action="store_true", help="Disable OpenSSH ControlMaster connection pooling")
+    p_ssh.add_argument("--timeout", type=int, default=30)
+    p_ssh.add_argument("--allow-public-targets", action="store_true")
+    p_ssh.add_argument("--json", action="store_true")
+    p_ssh.set_defaults(func=_cmd_ssh_fast)
 
     # matrix
     p_mat = sub.add_parser("matrix", help="Show Win7/Win10/Win11/macOS/Linux host & controller support matrix")

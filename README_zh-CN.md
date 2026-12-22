@@ -99,6 +99,12 @@ ts-dsh matrix --controller macos --host win7
 ts-dsh nodes --probe --ping
 ts-dsh nodes -P auto --online --probe
 
+# 2.5 Linux 极速复用 SSH 直连（~10ms ControlMaster 连接池，自动绕开并阻止误走 Parsec）
+ts-remote ssh auto "uname -a && uptime"
+ts-remote ssh home-linux "df -h" --cwd /var/log
+ts-remote ssh --list            # 列出所有 Linux 节点、~/.ssh/config 别名及 22 端口状态
+ts-remote ssh --export-config   # 导出所有 Linux 节点的持久连接复用 ~/.ssh/config 配置
+
 # 3. 多机并发 SSH 命令执行与 SCP 文件分发
 ts-dsh exec "hostname && whoami" -u root --os linux
 ts-dsh exec "Get-ComputerInfo | Select-Object CsName,OsName" -H admin@100.64.0.10 --shell powershell

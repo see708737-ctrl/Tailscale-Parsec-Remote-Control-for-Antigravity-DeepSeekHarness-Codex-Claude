@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ts-parsec-dsh"
-version = "1.0.0"
+version = "1.1.0"
 description = "Tailscale+ Parsec remote control for Antigravity & DeepSeekHarness & Codex & Claude (Win7/Win10/Win11/macOS/Linux)"
 readme = "README.md"
 license = {text = "MIT"}

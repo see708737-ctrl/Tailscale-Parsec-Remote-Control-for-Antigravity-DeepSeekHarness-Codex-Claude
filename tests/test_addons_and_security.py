@@ -4,15 +4,24 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+from pathlib import Path
 from unittest import mock
 
 from ts_dsh.agent_bridge import get_anthropic_tools, get_openai_tools
+from ts_dsh.linux_fast import (
+    fast_linux_exec,
+    parse_ssh_config,
+    resolve_linux_target,
+)
 from ts_dsh.mcp_server import execute_tool, get_effective_mcp_tools
-from ts_dsh.remote_gui import _decode_console_bytes, _fmt_cliclick_xy
+from ts_dsh.mesh import MeshNode, parse_tailscale_json
+from ts_dsh.remote_gui import connect_remote_session, _decode_console_bytes, _fmt_cliclick_xy
 from ts_dsh.runner import HostTarget, build_ssh_command, execute_one
 from ts_dsh.security import (
     enforce_target_policy,
@@ -20,7 +29,6 @@ from ts_dsh.security import (
     negotiate_ssh_host_key_policy,
     validate_command_safety,
 )
-from ts_dsh.mesh import parse_tailscale_json
 from ts_dsh_addons import parse_enabled_addons
 from ts_dsh_addons.clipboard import _build_remote_get_cmd, _build_remote_set_cmd, _enforce_size
 from ts_dsh_addons.http_mcp import create_http_mcp_server
@@ -164,6 +172,69 @@ class TestEnvironmentResilience(unittest.TestCase):
 
     def test_rdp_console_handoff_script(self) -> None:
         self.assertIn("tscon.exe", generate_rdp_console_handoff_script())
+
+
+class TestLinuxFastSshAndAntiParsecGuard(unittest.TestCase):
+    def test_parse_ssh_config_aliases(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config"
+            cfg.write_text(
+                "Host home-linux\n"
+                "    HostName 100.64.0.99\n"
+                "    User ubuntu\n"
+                "    Port 2222\n"
+                "    IdentityFile ~/.ssh/id_ed25519\n"
+                "\n"
+                "Host *\n"
+                "    ServerAliveInterval 15\n",
+                encoding="utf-8",
+            )
+            parsed = parse_ssh_config(cfg)
+            self.assertIn("home-linux", parsed)
+            self.assertNotIn("*", parsed)
+            target = resolve_linux_target("home-linux", ssh_config_path=cfg)
+            self.assertEqual(target.address, "100.64.0.99")
+            self.assertEqual(target.user, "ubuntu")
+            self.assertEqual(target.port, 2222)
+
+    def test_auto_and_substring_linux_resolution_and_multiplexing(self) -> None:
+        fake_linux_nodes = [
+            MeshNode(
+                hostname="gpu-rig-ms-7e06",
+                ipv4="100.64.0.77",
+                os="linux",
+                online=True,
+                provider="tailscale",
+            )
+        ]
+        with mock.patch("ts_dsh.linux_fast.discover_mesh_nodes", return_value=fake_linux_nodes), mock.patch(
+            "ts_dsh.linux_fast.probe_tcp_port", return_value=True
+        ), mock.patch("ts_dsh.linux_fast.parse_ssh_config", return_value={}):
+            auto_t = resolve_linux_target("auto")
+            self.assertEqual(auto_t.address, "100.64.0.77")
+            sub_t = resolve_linux_target("ms-7e06", user="root")
+            self.assertEqual(sub_t.address, "100.64.0.77")
+            self.assertEqual(sub_t.user, "root")
+
+            fake_proc = subprocess.CompletedProcess(args=["ssh"], returncode=0, stdout="Linux 6.8\n", stderr="")
+            with mock.patch("ts_dsh.runner.subprocess.run", return_value=fake_proc) as mocked_run:
+                res = fast_linux_exec("uname -sr", target="auto", cwd="/tmp", env={"FOO": "bar"})
+                self.assertTrue(res["ok"])
+                self.assertTrue(res["parsec_bypassed"])
+                called_argv = mocked_run.call_args[0][0]
+                if os.name != "nt":
+                    self.assertIn("ControlMaster=auto", called_argv)
+                self.assertIn("cd /tmp && export FOO=bar; uname -sr", called_argv[-1])
+
+    def test_parsec_blocked_for_linux_host_unless_forced(self) -> None:
+        fake_nodes = [
+            MeshNode(hostname="ubuntu-srv", ipv4="100.64.0.88", os="linux", online=True, provider="tailscale")
+        ]
+        with mock.patch("ts_dsh.linux_fast.discover_mesh_nodes", return_value=fake_nodes):
+            with self.assertRaises(RuntimeError) as ctx:
+                connect_remote_session("100.64.0.88", app="parsec")
+            self.assertIn("linux_ssh_fast", str(ctx.exception))
+            self.assertIn("Parsec does not support Linux Hosting", str(ctx.exception))
 
 
 class TestHardenedHttpSseMcpServer(unittest.TestCase):

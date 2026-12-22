@@ -11,6 +11,11 @@ from typing import Any, BinaryIO, Dict, Iterable, List, Optional, Tuple
 
 from ts_dsh import __version__
 from ts_dsh.compat import SUPPORTED_OS_TARGETS, recommend_pair, run_controller_doctor
+from ts_dsh.linux_fast import (
+    fast_linux_exec,
+    generate_linux_ssh_config_snippet,
+    list_linux_candidates,
+)
 from ts_dsh.mesh import (
     DEFAULT_MESH_PROVIDER,
     SUPPORTED_MESH_PROVIDERS,
@@ -40,6 +45,55 @@ from ts_dsh_addons import get_addon_mcp_tools, parse_enabled_addons
 PROTOCOL_VERSION = "2024-11-05"
 
 MCP_TOOLS: List[Dict[str, Any]] = [
+    {
+        "name": "linux_ssh_fast",
+        "description": (
+            "PRIMARY FAST PATH FOR LINUX TARGETS — ALWAYS USE THIS INSTEAD OF PARSEC FOR LINUX HOSTS. "
+            "Connects to and executes commands on a Linux machine over persistent ControlMaster-multiplexed SSH "
+            "(~10ms reuse latency, zero GUI overhead). Supports target='auto' (auto-picks online Linux peer), "
+            "hostname substring, ~/.ssh/config alias (e.g. 'home-linux'), or mesh IP. "
+            "Also lists Linux peers (action='list') or exports multiplexed ~/.ssh/config blocks (action='export_ssh_config')."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["exec", "list", "export_ssh_config"],
+                    "default": "exec",
+                },
+                "target": {
+                    "type": "string",
+                    "default": "auto",
+                    "description": "Linux target: 'auto', hostname/substring, ~/.ssh/config alias, or user@ip.",
+                },
+                "command": {
+                    "type": "string",
+                    "description": "Shell command to run on the Linux host (required when action='exec').",
+                },
+                "cwd": {"type": "string", "description": "Optional remote working directory."},
+                "env": {
+                    "type": "object",
+                    "additionalProperties": {"type": "string"},
+                    "description": "Optional environment variables to export before running command.",
+                },
+                "user": {"type": "string", "description": "Optional SSH username (overrides ~/.ssh/config if set)."},
+                "port": {"type": "integer", "description": "Optional SSH port (default 22)."},
+                "provider": {
+                    "type": "string",
+                    "enum": ["auto", *SUPPORTED_MESH_PROVIDERS],
+                    "default": DEFAULT_MESH_PROVIDER,
+                },
+                "multiplex": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Reuse persistent OpenSSH ControlMaster socket for ~10ms fast execution.",
+                },
+                "timeout": {"type": "integer", "default": 30},
+            },
+            "additionalProperties": False,
+        },
+    },
     {
         "name": "platform_doctor",
         "description": (
@@ -167,7 +221,8 @@ MCP_TOOLS: List[Dict[str, Any]] = [
         "name": "remote_gui_connect",
         "description": (
             "Launch or connect a remote desktop client session over Tailscale/mesh IP or peer ID "
-            "(defaults to 'parsec'; supports 'moonlight', 'rustdesk', 'rdp', 'vnc', 'anydesk', 'todesk', 'sunlogin')."
+            "(defaults to 'parsec'; supports 'moonlight', 'rustdesk', 'rdp', 'vnc', 'anydesk', 'todesk', 'sunlogin'). "
+            "NOTE: Do NOT use 'parsec' for Linux hosts (blocked automatically; use `linux_ssh_fast` instead)."
         ),
         "inputSchema": {
             "type": "object",
@@ -177,6 +232,11 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                     "type": "string",
                     "enum": list(REMOTE_APP_PROFILES.keys()),
                     "default": DEFAULT_REMOTE_APP,
+                },
+                "force": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Bypass Linux-Parsec guard only if explicitly instructed.",
                 },
             },
             "required": ["target"],
@@ -281,6 +341,34 @@ def execute_tool(
             )
         return handlers[name](args)
 
+    if name == "linux_ssh_fast":
+        act = str(args.get("action") or "exec")
+        prov = str(args.get("provider") or DEFAULT_MESH_PROVIDER)
+        if act == "list":
+            data = list_linux_candidates(provider=prov, probe_ssh=True)
+            return [{"type": "text", "text": json.dumps(data, indent=2, ensure_ascii=False)}]
+        if act == "export_ssh_config":
+            snippet = generate_linux_ssh_config_snippet(
+                provider=prov,
+                default_user=str(args.get("user") or "root"),
+            )
+            return [{"type": "text", "text": snippet}]
+        cmd_str = str(args.get("command") or "").strip()
+        if not cmd_str:
+            raise ValueError("`command` is required when linux_ssh_fast action='exec'.")
+        res = fast_linux_exec(
+            cmd_str,
+            target=str(args.get("target") or "auto"),
+            user=args.get("user"),
+            port=int(args["port"]) if args.get("port") is not None else None,
+            provider=prov,
+            cwd=args.get("cwd"),
+            env=args.get("env"),
+            timeout=int(args.get("timeout", 30)),
+            multiplex=bool(args.get("multiplex", True)),
+        )
+        return [{"type": "text", "text": json.dumps(res, indent=2, ensure_ascii=False)}]
+
     if name == "platform_doctor":
         report = run_controller_doctor()
         target_host = args.get("target_host_os")
@@ -372,6 +460,7 @@ def execute_tool(
         msg = connect_remote_session(
             str(args["target"]),
             app=str(args.get("app") or DEFAULT_REMOTE_APP),
+            force=bool(args.get("force", False)),
         )
         return [{"type": "text", "text": msg}]
 

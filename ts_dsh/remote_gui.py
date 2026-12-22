@@ -348,11 +348,31 @@ def connect_remote_session(
     *,
     app: str = DEFAULT_REMOTE_APP,
     desktop_app_name: str = "Desktop",
+    force: bool = False,
 ) -> str:
-    """Initiate a remote desktop connection over Tailscale/mesh IP on Win7/10/11, macOS, or Linux."""
+    """Initiate a remote desktop connection over Tailscale/mesh IP on Win7/10/11, macOS, or Linux.
+
+    Anti-Parsec Guard for Linux:
+    Official Parsec does not support Hosting on Linux. If `app == 'parsec'` and `target` resolves
+    to a Linux node in the virtual mesh (unless `force=True`), refuse to launch Parsec so AI agents
+    immediately switch to fast SSH (`linux_ssh_fast` / `ts-remote ssh`).
+    """
     require_write_permission("remote_gui_connect")
-    write_audit_log("remote_gui_connect", {"app": app, "target": target})
     profile = get_app_profile(app)
+
+    if profile.key == "parsec" and not force:
+        from ts_dsh.linux_fast import is_known_linux_mesh_target
+
+        linux_node = is_known_linux_mesh_target(target)
+        if linux_node is not None:
+            raise RuntimeError(
+                f"Blocked Parsec connection to Linux host '{linux_node.hostname}' ({linux_node.ipv4}): "
+                "Parsec does not support Linux Hosting. Use fast SSH (`linux_ssh_fast` MCP tool or "
+                f"`ts-remote ssh {linux_node.hostname} \"<cmd>\"`) instead, or use `--app moonlight|rdp|rustdesk|vnc` "
+                "if desktop GUI is explicitly required."
+            )
+
+    write_audit_log("remote_gui_connect", {"app": app, "target": target})
     fam = _controller_family()
     cli_bin = _find_cli_binary(profile)
 

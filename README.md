@@ -180,10 +180,16 @@ ts-dsh nodes --probe --ping
 ts-dsh nodes -P auto --online --probe
 ```
 
-### 3. Parallel SSH Command Execution & File Distribution
+### 3. Fast Linux SSH (Bypasses Parsec Automatically) & Parallel DSH Execution
 ```bash
-# Execute across online Linux/macOS nodes
-ts-dsh exec "hostname && uptime" -u root --os linux
+# Fast ControlMaster-multiplexed SSH to Linux (~10ms reuse latency; auto-picks online Linux node or ~/.ssh/config alias)
+ts-remote ssh auto "uname -a && uptime"
+ts-remote ssh home-linux "nvidia-smi" --cwd /workspace
+ts-remote ssh --list            # List all Linux mesh peers, ~/.ssh/config aliases, and port 22 status
+ts-remote ssh --export-config   # Generate multiplexed ~/.ssh/config block for all Linux peers
+
+# Execute across multiple online nodes in parallel
+ts-remote exec "hostname && uptime" -u root --os linux
 
 # Execute PowerShell on Win7 / Win10 / Win11 hosts (UTF-16LE EncodedCommand)
 ts-dsh exec "Get-Process | Select-Object -First 5" -H admin@100.64.0.10 --shell powershell
@@ -236,6 +242,7 @@ ts-dsh addon http-mcp --bind-tailscale --port 8765 --addons vdd,wol,clipboard
 
 | Tool Name | Tier | Description |
 | :--- | :--- | :--- |
+| `linux_ssh_fast` | Core | **Primary Linux fast path (never Parsec)**: `~10ms` ControlMaster-pooled SSH (`auto`, substring, `~/.ssh/config` alias, or IP) |
 | `platform_doctor` | Core | Detect controller OS (`win7`/`win10`/`win11`/`macos`/`linux`), GUI/SSH readiness, and optimal stack |
 | `mesh_providers` | Core | Inspect installed virtual mesh VPN binaries/APIs (Tailscale primary) |
 | `mesh_nodes` | Core | List peers, link mode (`direct`/`relay`), and open TCP ports (`22`, `3389`, `5900`, `5985`) |
