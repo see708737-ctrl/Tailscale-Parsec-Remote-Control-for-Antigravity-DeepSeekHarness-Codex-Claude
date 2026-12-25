@@ -28,11 +28,12 @@ def get_mux_socket_dir() -> Optional[Path]:
     """Return a short, owner-only (0700) directory for OpenSSH ControlMaster sockets on POSIX.
 
     Returns None on Windows (where OpenSSH does not support Unix domain ControlMaster sockets).
-    Uses a short /tmp path so macOS never hits the 104-byte UNIX_PATH_MAX limit.
+    Uses literal `/tmp/tsd-<uid>` so macOS never exceeds the 104-byte UNIX_PATH_MAX limit.
     """
     if os.name == "nt" or not hasattr(os, "getuid"):
         return None
-    mux_dir = Path(tempfile.gettempdir()) / f"tsdsh-mux-{os.getuid()}"
+    base = Path("/tmp") if Path("/tmp").is_dir() else Path(tempfile.gettempdir())
+    mux_dir = base / f"tsd-{os.getuid()}"
     try:
         mux_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         st = mux_dir.lstat()
